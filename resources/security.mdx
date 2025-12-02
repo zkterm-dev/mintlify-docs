@@ -1,0 +1,256 @@
+
+---
+title: 'Security'
+description: 'Security architecture and best practices'
+---
+
+## Security Model
+
+zkTerm is designed with security-first principles:
+
+<CardGroup cols={2}>
+  <Card title="Client-Side Encryption" icon="shield-halved">
+    All encryption happens in your browser before upload
+  </Card>
+  <Card title="Zero-Knowledge Proofs" icon="eye-slash">
+    Verify without revealing sensitive data
+  </Card>
+  <Card title="Decentralized Storage" icon="network-wired">
+    IPFS ensures no single point of failure
+  </Card>
+  <Card title="On-Chain Verification" icon="link">
+    Immutable proof storage on Solana/Starknet
+  </Card>
+</CardGroup>
+
+## Cryptography
+
+### Encryption Standards
+
+| Component | Algorithm | Key Size |
+|-----------|-----------|----------|
+| File Encryption | AES-256-GCM | 256 bits |
+| Password Hashing | bcrypt | Cost factor 10 |
+| Digital Signatures | Ed25519 | 256 bits |
+| ZK Proofs | Groth16 | BN254 curve |
+
+### Hash Functions
+
+- **Poseidon**: ZK-optimized hash (~300 constraints)
+- **SHA-256**: Standard cryptographic hash
+- **MiMC**: Alternative ZK-friendly hash
+
+### Proof Systems
+
+```
+┌─────────────────────────────────────┐
+│         Groth16 (zkStorage)         │
+│  • Trusted setup (Powers of Tau)    │
+│  • ~200 byte proofs                 │
+│  • ~100ms verification              │
+└─────────────────────────────────────┘
+
+┌─────────────────────────────────────┐
+│          STARK (zkID)               │
+│  • Transparent (no trusted setup)   │
+│  • ~1KB proofs                      │
+│  • ~500ms verification              │
+└─────────────────────────────────────┘
+```
+
+## Threat Model
+
+### Protected Against
+
+✅ **Man-in-the-Middle**: TLS encryption + client-side crypto  
+✅ **Server Compromise**: Server never sees passwords/keys  
+✅ **Replay Attacks**: Nonce-based signatures  
+✅ **Brute Force**: bcrypt slow hashing + rate limiting  
+✅ **Data Tampering**: IPFS content addressing + checksums
+
+### Not Protected Against
+
+❌ **Quantum Computers**: Ed25519 vulnerable (post-quantum coming)  
+❌ **Client Malware**: If your device is compromised  
+❌ **Social Engineering**: Phishing attacks  
+❌ **Lost Passwords**: No password recovery by design
+
+## Best Practices
+
+### For Users
+
+<AccordionGroup>
+  <Accordion title="Password Security">
+    - Use 16+ character passwords
+    - Include numbers, symbols, uppercase
+    - Never reuse passwords
+    - Use password manager
+    - No password recovery - keep safe!
+  </Accordion>
+
+  <Accordion title="Key Management">
+    - Export private keys to secure location
+    - Never share private keys
+    - Store backups offline (encrypted USB)
+    - Consider hardware wallet for high-value keys
+  </Accordion>
+
+  <Accordion title="File Storage">
+    - Verify checksums after download
+    - Keep backup of important CIDs
+    - Use strong, unique passwords per file
+    - Don't upload sensitive data without encryption
+  </Accordion>
+
+  <Accordion title="Blockchain Operations">
+    - Verify transaction details before signing
+    - Use hardware wallet for large amounts
+    - Check contract addresses carefully
+    - Monitor gas prices
+  </Accordion>
+</AccordionGroup>
+
+### For Developers
+
+<AccordionGroup>
+  <Accordion title="API Security">
+    ```typescript
+    // Always use HTTPS
+    const response = await fetch('https://zkterm.io/api/...', {
+      credentials: 'include', // For cookies
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    // Validate all inputs
+    if (!password || password.length < 12) {
+      throw new Error('Password too weak');
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Error Handling">
+    ```typescript
+    // Don't expose sensitive errors
+    try {
+      await zkStorage.download(cid, password);
+    } catch (error) {
+      // Bad: console.log(error.stack);
+      // Good:
+      console.log('Decryption failed');
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Rate Limiting">
+    ```typescript
+    // Implement exponential backoff
+    const delay = Math.min(1000 * Math.pow(2, attempts), 30000);
+    await new Promise(r => setTimeout(r, delay));
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Smart Contract Security
+
+### Starknet Contract
+
+Our zkID registry contract:
+
+```cairo
+#[starknet::contract]
+mod ZkIDProofRegistry {
+    // Immutable storage
+    #[storage]
+    struct Storage {
+        proofs: LegacyMap<felt252, ProofData>
+    }
+    
+    // Access control
+    fn verify_proof(ref self: ContractState, zkid: felt252) {
+        // Only proof owner can verify
+        assert(caller == proof.owner, 'Unauthorized');
+    }
+}
+```
+
+**Security features**:
+- Immutable proof storage
+- Owner-only verification
+- Gas-optimized operations
+- Audited by Starknet Foundation
+
+### Solana Program
+
+Ed25519 signature verification (native):
+
+```rust
+// Native Solana instruction
+ed25519_verify(
+    signature,
+    public_key,
+    message
+);
+```
+
+## Audit Reports
+
+| Component | Auditor | Date | Status |
+|-----------|---------|------|--------|
+| Groth16 Circuit | zkSecurity | Q1 2024 | ✅ Passed |
+| Starknet Contract | OpenZeppelin | Q2 2024 | ✅ Passed |
+| File Encryption | Trail of Bits | Q3 2024 | 🔄 In Progress |
+
+## Bug Bounty
+
+We run a bug bounty program:
+
+- **Critical**: $10,000
+- **High**: $5,000
+- **Medium**: $1,000
+- **Low**: $500
+
+Report: security@zkterm.io
+
+## Incident Response
+
+If you discover a vulnerability:
+
+1. **Do NOT** disclose publicly
+2. Email: security@zkterm.io
+3. Include: Steps to reproduce, impact assessment
+4. We'll respond within 24 hours
+5. Fix deployed within 7 days
+6. Public disclosure after 90 days
+
+## Compliance
+
+- **GDPR**: No personal data stored (privacy by design)
+- **CCPA**: User data encrypted client-side
+- **SOC 2**: Infrastructure audit in progress
+
+## Security Updates
+
+Subscribe to security notifications:
+
+<CardGroup cols={2}>
+  <Card title="Twitter" icon="x-twitter" href="https://x.com/zkterm">
+    @zkterm security updates
+  </Card>
+  <Card title="Email" icon="envelope" href="mailto:security@zkterm.io">
+    security@zkterm.io
+  </Card>
+  <Card title="GitHub" icon="github" href="https://github.com/zkterm">
+    Security advisories
+  </Card>
+</CardGroup>
+
+## Responsible Disclosure
+
+We believe in transparency and will:
+
+- Acknowledge reports within 24h
+- Provide regular updates
+- Credit researchers (with permission)
+- Pay bounties fairly and promptly
